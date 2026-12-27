@@ -21,7 +21,10 @@ latest canonical-main SSH revocations and checks clearsigned
 key in `.github/signing/archive-key.asc`, fingerprint
 `AA93668ABF0040387C7EB51C1632F50E2226409D`. Provenance must bind the exact
 repository/version/tag object/source commit and Mac archive, Debian package,
-and SHA256SUMS hashes. The archive's source revision remains a consistency check.
+and SHA256SUMS hashes. Starting with v0.7.0, the workflow also downloads the
+Windows x64 MSI and verifies its signed hash. The signed checksum list must
+name all three packages exactly once. Earlier releases retain their original
+two-package verification. The archive's source revision remains a consistency check.
 It builds the generated formula in a local `epsalmond/oshioki` tap, tests its
 bottle, and emits the `signed-formula-candidate` artifact. It never pushes
 tap commits. Candidate and round-trip builds use ARM64 macOS 15 (Sequoia),

@@ -6,6 +6,17 @@ import subprocess
 import tempfile
 
 
+def includes_windows(version):
+    return tuple(map(int, version.split("."))) >= (0, 7, 0)
+
+
+def package_names(version):
+    names = [f"oshioki-macos-arm64-{version}.tar.gz", f"oshioki_{version}_amd64.deb"]
+    if includes_windows(version):
+        names.append(f"oshioki-windows-x64-{version}.msi")
+    return names
+
+
 def verify_provenance(downloads, trust, identity, digest):
     fingerprint = (trust / "archive-fingerprint").read_text().strip().upper()
     if not re.fullmatch(r"[0-9A-F]{40}|[0-9A-F]{64}", fingerprint):
@@ -39,10 +50,15 @@ def verify_provenance(downloads, trust, identity, digest):
     if set(manifest) != set(expected) | {"sha256"} or any(manifest.get(key) != value for key, value in expected.items()):
         raise ValueError("release provenance source/tag identity mismatch")
     version = identity["version"]
-    names = {f"oshioki_{version}_amd64.deb", f"oshioki-macos-arm64-{version}.tar.gz", "SHA256SUMS"}
-    if set(manifest["sha256"]) != names:
+    packages = package_names(version)
+    names = [*packages, "SHA256SUMS"]
+    if set(manifest["sha256"]) != set(names):
         raise ValueError("release provenance asset set mismatch")
     for name in names:
         if manifest["sha256"][name] != digest(downloads / name):
             raise ValueError(f"release provenance hash mismatch: {name}")
+    if includes_windows(version):
+        expected_sums = [f"{manifest['sha256'][name]}  {name}" for name in packages]
+        if sorted((downloads / "SHA256SUMS").read_text().splitlines()) != sorted(expected_sums):
+            raise ValueError("release checksums must list all three packages exactly once")
     return {"primary_fingerprint": fingerprint, "sha256": digest(signed)}
