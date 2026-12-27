@@ -10,7 +10,7 @@ import shutil
 import tarfile
 
 from signing import formula_policy, run, stable_version, verify_tag
-from provenance import verify_provenance
+from provenance import package_names, verify_provenance
 
 REPOSITORY = "epsalmond/oshioki"
 FORMULA = "epsalmond/oshioki/oshioki"
@@ -71,8 +71,7 @@ def fetch(tag, output):
                              "--json", "id,tagName,isDraft,isPrerelease,assets"))
     if release["tagName"] != tag or release["isDraft"] or release["isPrerelease"]:
         raise ValueError("expected published stable upstream release")
-    names = [f"oshioki-macos-arm64-{version}.tar.gz", f"oshioki_{version}_amd64.deb",
-             "SHA256SUMS", "RELEASE-PROVENANCE.json.asc"]
+    names = [*package_names(version), "SHA256SUMS", "RELEASE-PROVENANCE.json.asc"]
     asset_ids = {}
     for name in names:
         matches = [asset for asset in release["assets"] if asset["name"] == name]

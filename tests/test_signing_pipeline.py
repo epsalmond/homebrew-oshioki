@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from signing import formula_policy, run, stable_version, verify_commits, verify_tag
-from release_candidate import assert_candidate, finish, identity, prepare, sha256, verify_archive, verify_formula
+from release_candidate import assert_candidate, fetch, finish, identity, prepare, sha256, verify_archive, verify_formula
 from provenance import verify_provenance
 from upload_bottle import upload
 
@@ -296,6 +296,64 @@ class PipelineTest(unittest.TestCase):
         self.git("commit", "-S", "-q", "-m", "unrelated signed history")
         with self.assertRaises(subprocess.CalledProcessError):
             verify_commits(self.repo, self.trust, self.commit, self.git("rev-parse", "HEAD"))
+
+    def test_fetch_uses_the_package_set_for_each_release(self):
+        for version in ("0.6.3", "0.7.0", "0.10.0", "1.0.0"):
+            with self.subTest(version=version):
+                tag = "v" + version
+                names = [f"oshioki-macos-arm64-{version}.tar.gz", f"oshioki_{version}_amd64.deb",
+                         "SHA256SUMS", "RELEASE-PROVENANCE.json.asc"]
+                if version != "0.6.3":
+                    names.append(f"oshioki-windows-x64-{version}.msi")
+                assets = [{"name": name, "id": i, "url": "https://example.invalid/" + name}
+                          for i, name in enumerate(names)]
+                release = {"id": 1, "tagName": tag, "isDraft": False, "isPrerelease": False, "assets": assets}
+                output = self.root / tag
+                with patch("release_candidate.run", return_value=json.dumps(release)) as mock:
+                    fetch(tag, output)
+                self.assertEqual(set(json.loads((output / "release.json").read_text())["asset_ids"]), set(names))
+                self.assertCountEqual([c.args[-1] for c in mock.call_args_list if c.args[0] == "curl"],
+                                      [a["url"] for a in assets])
+                if version == "0.7.0":
+                    for count in (0, 2):
+                        release["assets"] = assets[:-1] + assets[-1:] * count
+                        with patch("release_candidate.run", return_value=json.dumps(release)):
+                            with self.assertRaisesRegex(ValueError, "exactly one oshioki-windows"):
+                                fetch(tag, self.root / f"msi-{count}")
+
+    def test_windows_package_and_checksums_are_bound_to_the_signed_release(self):
+        version = "0.7.0"
+        tag = "v" + version
+        (self.repo / "Cargo.toml").write_text(f'[workspace.package]\nversion = "{version}"\n')
+        self.git("commit", "-qam", "new release")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("tag", "-s", tag, "-m", "first Windows release")
+        verified = verify_tag(self.repo, self.trust, tag)
+        self.archive = self.downloads / f"oshioki-macos-arm64-{version}.tar.gz"
+        self.write_tar(self.archive, {"manifest.json": json.dumps({"revision": verified["commit"]})})
+        self.package = self.downloads / f"oshioki_{version}_amd64.deb"
+        self.package.write_bytes(b"Debian package")
+        msi = self.downloads / f"oshioki-windows-x64-{version}.msi"
+        msi.write_bytes(b"Windows installer")
+        packages = (self.archive, self.package, msi)
+        sums = [f"{sha256(p)}  {p.name}\n" for p in packages]
+        self.sums.write_text("".join(sums))
+        release = {"version": version, "tag": tag, "source_commit": verified["commit"],
+                   "tag_object": verified["tag_object"]}
+        self.sign_provenance(release)
+        with self.assertRaisesRegex(ValueError, "asset set mismatch"):
+            verify_provenance(self.downloads, self.trust, verified, sha256)
+        for entries in (sums[:-1], sums + sums[-1:], sums):
+            self.sums.write_text("".join(entries))
+            hashes = {p.name: sha256(p) for p in (*packages, self.sums)}
+            self.sign_provenance({**release, "sha256": hashes})
+            if entries != sums:
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    verify_provenance(self.downloads, self.trust, verified, sha256)
+        verify_provenance(self.downloads, self.trust, verified, sha256)
+        msi.write_bytes(b"changed installer")
+        with self.assertRaisesRegex(ValueError, "hash mismatch: oshioki-windows"):
+            verify_provenance(self.downloads, self.trust, verified, sha256)
 
     def test_provenance_signature_identity_and_joint_package_replacement_rejected(self):
         verified = verify_tag(self.repo, self.trust, "v0.4.1")
