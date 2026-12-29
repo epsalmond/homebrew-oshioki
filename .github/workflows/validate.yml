@@ -96,6 +96,9 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
           brew tap-new --no-git epsalmond/oshioki-ci
+          # Homebrew 7.0.24+ writes attestations.json requiring GitHub Packages
+          # attestations; remove it so the scratch tap matches this tap's layout.
+          rm -f "$(brew --repository epsalmond/oshioki-ci)/attestations.json"
           cp tap/Formula/oshioki.rb "$(brew --repository epsalmond/oshioki-ci)/Formula/oshioki.rb"
           python3 - "$(brew --repository epsalmond/oshioki-ci)/Formula/oshioki.rb" <<'PY'
           import hashlib, os, pathlib, re, sys, tomllib
@@ -144,6 +147,9 @@ jobs:
         run: |
           set -euo pipefail
           brew tap-new --no-git epsalmond/oshioki
+          # Homebrew 7.0.24+ writes attestations.json requiring GitHub Packages
+          # attestations; remove it so the scratch tap matches this tap's layout.
+          rm -f "$(brew --repository epsalmond/oshioki)/attestations.json"
           formula="$(brew --repository epsalmond/oshioki)/Formula/oshioki.rb"
           cp Formula/oshioki.rb "$formula"
           cmp Formula/oshioki.rb "$formula"
