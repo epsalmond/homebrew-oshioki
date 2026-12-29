@@ -22,8 +22,17 @@ from refresh_source import load
 
 
 def run(args, env=None, success=True):
-    result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, env=env, timeout=300)
+    try:
+        result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, env=env, timeout=300)
+    except subprocess.TimeoutExpired as exc:
+        output = exc.output or ""
+        if isinstance(output, bytes):
+            output = output.decode("utf-8", errors="replace")
+        assert "SYNTHETIC_PRIVATE_SENTINEL" not in output, "private field leaked"
+        if output:
+            print(output)
+        raise
     # The only secret-looking value is synthetic and must never enter logs.
     assert "SYNTHETIC_PRIVATE_SENTINEL" not in result.stdout, "private field leaked"
     if success and result.returncode:
@@ -68,7 +77,11 @@ def main():
         sentinel.write_text("SYNTHETIC_PRIVATE_SENTINEL")
         sentinel.chmod(0o600)
         env = os.environ.copy()
-        env.update(HOME=str(home), HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_INSTALL_FROM_API="1",
+        # Keep Homebrew's API/bottle cache from the runner so resolving core
+        # dependencies (python@3.14) uses the JSON API instead of cloning
+        # homebrew/core, while HOME stays isolated for LaunchAgents checks.
+        cache = run(["brew", "--cache"]).stdout.strip()
+        env.update(HOME=str(home), HOMEBREW_CACHE=cache, HOMEBREW_NO_AUTO_UPDATE="1",
                    HOMEBREW_NO_INSTALL_CLEANUP="1", HOMEBREW_DEVELOPER="1")
         prefix = Path(run(["brew", "--prefix"]).stdout.strip())
         cellar = Path(run(["brew", "--cellar"]).stdout.strip()).resolve()
