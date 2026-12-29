@@ -5,12 +5,12 @@ class Oshioki < Formula
   homepage "https://github.com/epsalmond/oshioki"
   # URL, sha256, and version are filled in by the bottle workflow the first
   # time a release is bottled. Do not hand-edit them.
-  url "https://github.com/epsalmond/oshioki/releases/download/v0.10.1/oshioki-macos-arm64-0.10.1.tar.gz"
-  sha256 "800ed9ba26d8d66ba61cb591bba5dc6d97e0e460d37355724d30d3ff53e762c5"
+  url "https://github.com/epsalmond/oshioki/releases/download/v0.10.2/oshioki-macos-arm64-0.10.2.tar.gz"
+  sha256 "3166786606d31b205500aefa60ae1e8d070728753adbbf2ac432b46f7a234544"
 
   bottle do
-    root_url "https://github.com/epsalmond/oshioki/releases/download/v0.10.1"
-    sha256 cellar: :any_skip_relocation, arm64_sequoia: "4d8cd9497d63ddc7b3de93358744de47c243b7cb83157ca51cda708ae256368d"
+    root_url "https://github.com/epsalmond/oshioki/releases/download/v0.10.2"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia: "e7e3abffd7aa0edfb772fcfb916434bfb9a8d019acf77a2f294224c4faceefe4"
   end
 
 
@@ -24,7 +24,8 @@ class Oshioki < Formula
 
 
 
-  version "0.10.1"
+
+  version "0.10.2"
   license any_of: ["MIT", "Apache-2.0"]
 
   depends_on "python@3.14"
