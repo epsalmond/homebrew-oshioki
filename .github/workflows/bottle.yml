@@ -53,6 +53,9 @@ jobs:
         run: |
           set -euo pipefail
           brew tap-new --no-git epsalmond/oshioki
+          # Homebrew 7.0.24+ writes attestations.json requiring GitHub Packages
+          # attestations; remove it so the scratch tap matches this tap's layout.
+          rm -f "$(brew --repository epsalmond/oshioki)/attestations.json"
           formula="$(brew --repository epsalmond/oshioki)/Formula/oshioki.rb"
           cp "$RUNNER_TEMP/candidate/Formula/oshioki.rb" "$formula"
           python3 scripts/release_candidate.py assert-candidate "$formula" "$RUNNER_TEMP/candidate"
